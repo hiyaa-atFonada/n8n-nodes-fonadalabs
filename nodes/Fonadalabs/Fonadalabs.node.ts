@@ -2,7 +2,6 @@ import {
 	NodeConnectionTypes,
 	NodeOperationError,
 	type IDataObject,
-	type ICredentialsDecrypted,
 	type IExecuteFunctions,
 	type INodeExecutionData,
 	type INodeType,
@@ -22,7 +21,7 @@ export class Fonadalabs implements INodeType {
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
-		credentials: [{ name: 'fonadalabsApi', required: true, testedBy: 'fonadalabsApiTest' }],
+		credentials: [{ name: 'fonadalabsApi', required: true }],
 		properties: [
 			{ displayName: 'Resource', name: 'resource', type: 'options', noDataExpression: true, options: [{ name: 'Audio', value: 'audio' }], default: 'audio' },
 			{ displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: { show: { resource: ['audio'] } }, options: [{ name: 'Transcribe', value: 'transcribe', action: 'Transcribe audio', description: 'Transcribe audio and return timed chunks' }], default: 'transcribe' },
@@ -31,18 +30,6 @@ export class Fonadalabs implements INodeType {
 			{ displayName: 'Binary Property', name: 'binaryProperty', type: 'string', default: 'data', required: true, displayOptions: { show: { inputType: ['binary'] } } },
 			{ displayName: 'Language', name: 'language', type: 'string', default: 'en' },
 		],
-	};
-
-	methods = {
-		credentialTest: {
-			async fonadalabsApiTest(credential: ICredentialsDecrypted) {
-				const key = credential.data?.apiKey;
-				if (typeof key !== 'string' || !key.trim()) {
-					return { status: 'Error' as const, message: 'Enter a FonadaLabs API key' };
-				}
-				return { status: 'OK' as const, message: 'API key saved. Run a transcription to verify access.' };
-			},
-		},
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
