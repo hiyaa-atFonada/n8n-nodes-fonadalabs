@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fonadalabs",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Transcribe audio and return timed transcript chunks with FonadaLabs ASR in n8n",
   "license": "MIT",
   "homepage": "https://github.com/hiyaa-atFonada/n8n-nodes-fonadalabs",
