@@ -1,16 +1,13 @@
 import type {
 	IAuthenticateGeneric,
-	ICredentialTestFunction,
+	ICredentialTestRequest,
 	ICredentialType,
 	INodeProperties,
 } from 'n8n-workflow';
 
-const TEST_URL = 'https://api.fonada.ai/v3/asr/transcribe';
-const UNSUPPORTED_LANGUAGE = 'n8n-credential-test';
-
 function makeProbeAudio(): Buffer {
 	const sampleRate = 8000;
-	const samples = 800;
+	const samples = sampleRate;
 	const dataSize = samples * 2;
 	const wav = Buffer.alloc(44 + dataSize);
 	wav.write('RIFF', 0);
@@ -31,33 +28,12 @@ function makeProbeAudio(): Buffer {
 	return wav;
 }
 
-const testCredential: ICredentialTestFunction = async (credential) => {
-	const key = credential.data?.apiKey;
-	if (typeof key !== 'string' || !key.trim()) {
-		return { status: 'Error', message: 'Enter a FonadaLabs API key' };
-	}
-
-	try {
-		const form = new FormData();
-		form.append('file', new Blob([new Uint8Array(makeProbeAudio())], { type: 'audio/wav' }), 'n8n-credential-test.wav');
-		form.append('language_id', UNSUPPORTED_LANGUAGE);
-		const response = await fetch(TEST_URL, {
-			method: 'POST',
-			headers: { Authorization: `Bearer ${key.trim()}` },
-			body: form,
-			signal: AbortSignal.timeout(15000),
-		});
-		if (response.status === 400) {
-			return { status: 'OK', message: 'FonadaLabs accepted the API key' };
-		}
-		if (response.status === 401 || response.status === 403) {
-			return { status: 'Error', message: 'FonadaLabs rejected the API key' };
-		}
-		return { status: 'Error', message: `FonadaLabs credential check returned HTTP ${response.status}` };
-	} catch {
-		return { status: 'Error', message: 'Could not reach FonadaLabs to verify the API key' };
-	}
-};
+function makeProbeForm(): FormData {
+	const form = new FormData();
+	form.append('file', new Blob([new Uint8Array(makeProbeAudio())], { type: 'audio/wav' }), 'n8n-credential-test.wav');
+	form.append('language_id', 'en');
+	return form;
+}
 
 export class FonadalabsApi implements ICredentialType {
 	name = 'fonadalabsApi';
@@ -81,5 +57,12 @@ export class FonadalabsApi implements ICredentialType {
 		type: 'generic',
 		properties: { headers: { Authorization: '=Bearer {{$credentials.apiKey}}' } },
 	};
-	test = testCredential;
+	test: ICredentialTestRequest = {
+		request: {
+			method: 'POST',
+			url: 'https://api.fonada.ai/v3/asr/transcribe',
+			body: makeProbeForm(),
+			timeout: 15000,
+		},
+	};
 }

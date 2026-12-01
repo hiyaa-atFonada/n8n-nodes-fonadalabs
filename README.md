@@ -8,7 +8,7 @@ Install `n8n-nodes-fonadalabs` through **Settings → Community Nodes** in a sel
 
 ## Credentials
 
-Create a **FonadaLabs API** credential and enter your FonadaLabs API key. The credential test sends a tiny synthetic WAV with an unsupported language code. FonadaLabs rejects unsupported languages before charging credits; an accepted key receives that validation response, while an invalid key receives an authentication error. Keep the key in n8n credentials, not in workflow parameters.
+Create a **FonadaLabs API** credential and enter your FonadaLabs API key. The credential test transcribes a one-second synthetic WAV to verify that the API key works. Running the test may use a small amount of ASR credit. Keep the key in n8n credentials, not in workflow parameters.
 
 ## Operation
 
