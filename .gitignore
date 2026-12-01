@@ -1,2 +1,9 @@
 dist
 node_modules
+
+# Local development files
+.agents/
+.vscode/
+AGENTS.md
+CLAUDE.md
+release-output.log
