@@ -5,34 +5,34 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 
-function makeProbeAudio(): Buffer {
+const PROBE_BOUNDARY = 'n8n-fonadalabs-credential-test';
+
+function makeProbeBody(): string {
+	// Use 8-bit PCM so every byte is ASCII-safe when n8n serializes this request.
 	const sampleRate = 8000;
-	const samples = sampleRate;
-	const dataSize = samples * 2;
-	const wav = Buffer.alloc(44 + dataSize);
+	const samples = 8000;
+	const wav = Buffer.alloc(44 + samples);
 	wav.write('RIFF', 0);
-	wav.writeUInt32LE(36 + dataSize, 4);
+	wav.writeUInt32LE(36 + samples, 4);
 	wav.write('WAVEfmt ', 8);
 	wav.writeUInt32LE(16, 16);
 	wav.writeUInt16LE(1, 20);
 	wav.writeUInt16LE(1, 22);
 	wav.writeUInt32LE(sampleRate, 24);
-	wav.writeUInt32LE(sampleRate * 2, 28);
-	wav.writeUInt16LE(2, 32);
-	wav.writeUInt16LE(16, 34);
+	wav.writeUInt32LE(sampleRate, 28);
+	wav.writeUInt16LE(1, 32);
+	wav.writeUInt16LE(8, 34);
 	wav.write('data', 36);
-	wav.writeUInt32LE(dataSize, 40);
+	wav.writeUInt32LE(samples, 40);
 	for (let index = 0; index < samples; index++) {
-		wav.writeInt16LE(Math.round(1000 * Math.sin((2 * Math.PI * 440 * index) / sampleRate)), 44 + index * 2);
+		wav[44 + index] = index % 2 === 0 ? 32 : 96;
 	}
-	return wav;
-}
-
-function makeProbeForm(): FormData {
-	const form = new FormData();
-	form.append('file', new Blob([new Uint8Array(makeProbeAudio())], { type: 'audio/wav' }), 'n8n-credential-test.wav');
-	form.append('language_id', 'en');
-	return form;
+	return [
+		`--${PROBE_BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="n8n-credential-test.wav"\r\nContent-Type: audio/wav\r\n\r\n`,
+		wav.toString('latin1'),
+		`\r\n--${PROBE_BOUNDARY}\r\nContent-Disposition: form-data; name="language_id"\r\n\r\nn8n-credential-test\r\n`,
+		`--${PROBE_BOUNDARY}--\r\n`,
+	].join('');
 }
 
 export class FonadalabsApi implements ICredentialType {
@@ -61,7 +61,12 @@ export class FonadalabsApi implements ICredentialType {
 		request: {
 			method: 'POST',
 			url: 'https://api.fonada.ai/v3/asr/transcribe',
-			body: makeProbeForm(),
+			headers: { 'Content-Type': `multipart/form-data; boundary=${PROBE_BOUNDARY}` },
+			body: makeProbeBody(),
+			ignoreHttpStatusErrors: {
+			ignore: true,
+			except: [401, 403, 404, 408, 413, 415, 422, 429, 500, 502, 503, 504],
+			},
 			timeout: 15000,
 		},
 	};
