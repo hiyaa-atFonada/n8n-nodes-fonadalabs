@@ -25,10 +25,10 @@ export class Fonadalabs implements INodeType {
 		properties: [
 			{ displayName: 'Resource', name: 'resource', type: 'options', noDataExpression: true, options: [{ name: 'Audio', value: 'audio' }], default: 'audio' },
 			{ displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: { show: { resource: ['audio'] } }, options: [{ name: 'Transcribe', value: 'transcribe', action: 'Transcribe audio', description: 'Transcribe audio and return timed chunks' }], default: 'transcribe' },
-			{ displayName: 'Input Type', name: 'inputType', type: 'options', options: [{ name: 'Audio URL', value: 'url' }, { name: 'Binary Upload', value: 'binary' }], default: 'binary' },
+			{ displayName: 'Input Type', name: 'inputType', type: 'options', required: true, options: [{ name: 'Audio URL', value: 'url' }, { name: 'Binary Upload', value: 'binary' }], default: 'binary' },
 			{ displayName: 'Audio URL', name: 'audioUrl', type: 'string', default: '', required: true, displayOptions: { show: { inputType: ['url'] } } },
 			{ displayName: 'Binary Property', name: 'binaryProperty', type: 'string', default: 'data', required: true, displayOptions: { show: { inputType: ['binary'] } } },
-			{ displayName: 'Language', name: 'language', type: 'string', default: 'en' },
+			{ displayName: 'Language', name: 'language', type: 'string', required: true, default: 'en' },
 		],
 	};
 

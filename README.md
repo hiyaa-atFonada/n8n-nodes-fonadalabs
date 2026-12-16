@@ -31,6 +31,10 @@ curl -X POST "http://localhost:5678/webhook-test/fonadalabs-tts-test" \
 
 Use the test URL shown by your Webhook node if it differs.
 
+## Voice bot example
+
+Import [`examples/voice-bot-webhook.json`](examples/voice-bot-webhook.json) for a one-turn Webhook → ASR → Gemini → TTS → MP3 response workflow. Set both service credentials and replace the example voice Share ID. A companion [live browser client](examples/live-voice-bot/README.md) demonstrates microphone turn detection, interruption of reply playback, and microphone pause/resume. The browser client is a local example and is not included in the published npm package.
+
 ## Compatibility
 
 Built with `@n8n/node-cli` 0.58.6. TTS was tested in the local n8n development UI with a short text input and produced playable MP3 audio. ASR previously transcribed an 8.9-second MP3 and a 22-minute MP3 in local workflows; re-test ASR and TTS after installing the published package.

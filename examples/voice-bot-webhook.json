@@ -1,0 +1,117 @@
+{
+  "name": "FonadaLabs voice bot - one audio turn",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fonadalabs-voice-bot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9abf7a34-3dcb-4dc2-a8c2-68f95c357809",
+      "name": "Audio webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-600, 0],
+      "webhookId": "29efad14-f649-4b18-bc87-7309023b8340"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "inputType": "binary",
+        "binaryProperty": "data",
+        "language": "en"
+      },
+      "id": "18513d8e-03a2-4fb9-80de-af4314981b02",
+      "name": "FonadaLabs ASR",
+      "type": "n8n-nodes-fonadalabs.fonadalabs",
+      "typeVersion": 1,
+      "position": [-340, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a concise, helpful voice assistant. Reply in natural spoken language. Keep answers brief unless the user asks for detail."
+            }
+          ]
+        }
+      },
+      "id": "662e6adb-3a0f-4564-a7aa-1b9435e59ccd",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [-80, 0]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "699c12a1-973f-4836-ac7f-7101aee0d08d",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [-80, 220]
+    },
+    {
+      "parameters": {
+        "operation": "generate",
+        "text": "={{ $json.text }}",
+        "shareId": "YOUR_VOICE_SHARE_ID",
+        "language": "en"
+      },
+      "id": "fbaf785c-39cb-4d63-995e-784135e00bd4",
+      "name": "FonadaLabs TTS",
+      "type": "n8n-nodes-fonadalabs.fonadalabsTts",
+      "typeVersion": 1,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "audio/mpeg"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0b3459da-877b-4ee2-8c2d-18b3ebf0836d",
+      "name": "Return audio",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [460, 0]
+    }
+  ],
+  "connections": {
+    "Audio webhook": {
+      "main": [[{"node": "FonadaLabs ASR", "type": "main", "index": 0}]]
+    },
+    "FonadaLabs ASR": {
+      "main": [[{"node": "Basic LLM Chain", "type": "main", "index": 0}]]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [[{"node": "Basic LLM Chain", "type": "ai_languageModel", "index": 0}]]
+    },
+    "Basic LLM Chain": {
+      "main": [[{"node": "FonadaLabs TTS", "type": "main", "index": 0}]]
+    },
+    "FonadaLabs TTS": {
+      "main": [[{"node": "Return audio", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

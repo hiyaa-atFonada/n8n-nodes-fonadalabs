@@ -25,7 +25,7 @@ export class FonadalabsTts implements INodeType {
 			{ displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, options: [{ name: 'Generate', value: 'generate', action: 'Generate speech', description: 'Generate an MP3 from text with Klone V2 Flash' }], default: 'generate' },
 			{ displayName: 'Text', name: 'text', type: 'string', typeOptions: { rows: 4 }, required: true, default: '', description: 'Text to synthesize (1–5000 characters)' },
 			{ displayName: 'Voice Share ID', name: 'shareId', type: 'string', required: true, default: '', description: 'Share ID of the FonadaLabs voice' },
-			{ displayName: 'Language', name: 'language', type: 'options', options: [{ name: 'Bengali', value: 'bn' }, { name: 'English', value: 'en' }, { name: 'Gujarati', value: 'gu' }, { name: 'Hindi', value: 'hi' }, { name: 'Kannada', value: 'kn' }, { name: 'Malayalam', value: 'ml' }, { name: 'Marathi', value: 'mr' }, { name: 'Odia', value: 'or' }, { name: 'Punjabi', value: 'pa' }, { name: 'Tamil', value: 'ta' }, { name: 'Telugu', value: 'te' }, { name: 'Urdu', value: 'ur' }], default: 'hi' },
+			{ displayName: 'Language', name: 'language', type: 'options', required: true, options: [{ name: 'Bengali', value: 'bn' }, { name: 'English', value: 'en' }, { name: 'Gujarati', value: 'gu' }, { name: 'Hindi', value: 'hi' }, { name: 'Kannada', value: 'kn' }, { name: 'Malayalam', value: 'ml' }, { name: 'Marathi', value: 'mr' }, { name: 'Odia', value: 'or' }, { name: 'Punjabi', value: 'pa' }, { name: 'Tamil', value: 'ta' }, { name: 'Telugu', value: 'te' }, { name: 'Urdu', value: 'ur' }], default: 'hi' },
 		],
 	};
 

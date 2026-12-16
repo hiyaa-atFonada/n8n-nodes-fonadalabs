@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FonadaLabs live voice bot</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 720px; margin: 8vh auto; padding: 0 20px; background: #10141f; color: #f5f7fb; }
+    h1 { margin-bottom: 4px; }
+    p { color: #b6c1d1; line-height: 1.5; }
+    button { border: 0; border-radius: 10px; padding: 14px 22px; font: inherit; cursor: pointer; background: #73e0c4; color: #10231e; }
+    button:disabled { opacity: .5; cursor: default; }
+    #pause { margin-left: 8px; background: #f3be76; }
+    label { display: block; margin: 22px 0 8px; color: #b6c1d1; }
+    input[type=range] { width: min(100%, 330px); vertical-align: middle; }
+    select { margin-left: 8px; padding: 7px; border-radius: 7px; color: #f5f7fb; background: #263345; border: 1px solid #3a475c; }
+    #status { padding: 20px; margin: 24px 0; border: 1px solid #3a475c; border-radius: 12px; min-height: 28px; }
+    #level { height: 8px; width: 0; background: #73e0c4; border-radius: 5px; transition: width .08s; }
+    #meter { height: 8px; background: #263345; border-radius: 5px; overflow: hidden; }
+    #log { white-space: pre-wrap; font-size: 14px; color: #b6c1d1; }
+  </style>
+</head>
+<body>
+  <h1>FonadaLabs live voice bot</h1>
+  <p>Speak naturally. A pause sends your turn; speaking during a reply interrupts it. Pause the microphone whenever you do not want the bot to listen. Headphones reduce speaker echo.</p>
+  <button id="start">Enable microphone</button>
+  <button id="pause" disabled>Pause microphone</button>
+  <div id="status" role="status">Waiting for microphone permission.</div>
+  <div id="meter"><div id="level"></div></div>
+  <label for="sensitivity">Speech sensitivity: <span id="sensitivity-value">Normal</span></label>
+  <input id="sensitivity" type="range" min="1" max="3" step="1" value="2">
+  <label for="turn-mode">Turn detection:
+    <select id="turn-mode">
+      <option value="650">Quick conversation (0.65-second pause)</option>
+      <option value="1400">Long answers (1.4-second pause)</option>
+    </select>
+  </label>
+  <p id="log"></p>
+  <script>
+    const status = document.getElementById('status');
+    const log = document.getElementById('log');
+    const level = document.getElementById('level');
+    const pauseButton = document.getElementById('pause');
+    const sensitivity = document.getElementById('sensitivity');
+    const sensitivityValue = document.getElementById('sensitivity-value');
+    const turnMode = document.getElementById('turn-mode');
+    let recorder, chunks = [], audio, pending, turn = 0;
+    let stream, context, frame, active = false, discardRecording = false, recordedBytes = 0;
+    let speaking = false, voiceSince = 0, silenceSince = 0, turnStarted = 0, voicedMs = 0, previousTick = 0;
+    let noiseFloor = 0.005, calibrationUntil = 0, lastSentAt = 0;
+    const setStatus = (value) => { status.textContent = value; };
+    const note = (value) => { log.textContent = `${new Date().toLocaleTimeString()}  ${value}\n` + log.textContent; };
+    sensitivity.oninput = () => { sensitivityValue.textContent = ['','High','Normal','Low'][Number(sensitivity.value)]; };
+    const listeningStatus = () => active ? 'Listening… speak whenever you are ready' : 'Microphone paused';
+
+    async function sendTurn(blob, id) {
+      setStatus('Thinking…');
+      const controller = new AbortController();
+      pending = controller;
+      const started = performance.now();
+      try {
+        const response = await fetch('/turn', { method: 'POST', body: blob, signal: controller.signal });
+        if (!response.ok) throw new Error(await response.text());
+        const reply = await response.blob();
+        if (id !== turn || speaking) return;
+        audio = new Audio(URL.createObjectURL(reply));
+        audio.onended = () => { URL.revokeObjectURL(audio.src); if (!speaking) setStatus(listeningStatus()); };
+        audio.onerror = () => { if (!speaking) setStatus('Playback failed'); };
+        await audio.play();
+        const timing = response.headers.get('server-timing') || '';
+        note(`Reply in ${((performance.now() - started) / 1000).toFixed(1)}s${timing ? ` (${timing})` : ''}`);
+        setStatus(active ? 'Speaking — interrupt me anytime' : 'Speaking — microphone paused');
+      } catch (error) {
+        if (error.name !== 'AbortError' && id === turn) { setStatus(`Error: ${error.message}`); note(error.message); }
+      } finally {
+        if (pending === controller) pending = null;
+      }
+    }
+
+    function startTurn() {
+      turn++;
+      if (pending) pending.abort();
+      if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); audio = null; }
+      chunks = [];
+      recordedBytes = 0;
+      voicedMs = 0;
+      recorder.start(250);
+      speaking = true;
+      turnStarted = performance.now();
+      silenceSince = 0;
+      setStatus('Listening to your turn…');
+    }
+
+    function endTurn() {
+      speaking = false;
+      voiceSince = 0;
+      discardRecording = voicedMs < 180 || performance.now() - turnStarted < 500;
+      recorder.stop();
+      if (discardRecording) setStatus(listeningStatus());
+      else { lastSentAt = performance.now(); setStatus('Sending your turn…'); }
+    }
+
+    async function enableMic() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        context = new AudioContext();
+        await context.resume();
+        const source = context.createMediaStreamSource(stream);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((type) => MediaRecorder.isTypeSupported(type));
+        if (!mimeType) throw new Error('This browser cannot record WebM or Ogg audio');
+        recorder = new MediaRecorder(stream, { mimeType });
+        recorder.ondataavailable = (event) => {
+          if (!event.data.size) return;
+          recordedBytes += event.data.size;
+          if (recordedBytes > 10 * 1024 * 1024) {
+            discardRecording = true;
+            chunks = [];
+            speaking = false;
+            recorder.stop();
+            setStatus('This turn was too large. Pause briefly and try shorter turns.');
+            note('Recording exceeded the 10 MB client limit; nothing was sent.');
+            return;
+          }
+          chunks.push(event.data);
+        };
+        recorder.onstop = () => {
+          const id = turn;
+          const blob = new Blob(chunks, { type: mimeType });
+          chunks = [];
+          if (blob.size > 0 && !discardRecording) sendTurn(blob, id);
+          discardRecording = false;
+        };
+        document.getElementById('start').disabled = true;
+        pauseButton.disabled = false;
+        pauseButton.textContent = 'Pause microphone';
+        active = true;
+        noiseFloor = 0.005;
+        calibrationUntil = performance.now() + 1200;
+        setStatus('Calibrating background noise — stay quiet for a moment…');
+        function tick() {
+          if (!active) return;
+          analyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          for (const sample of samples) sum += sample * sample;
+          const rms = Math.sqrt(sum / samples.length);
+          level.style.width = `${Math.min(100, rms * 700)}%`;
+          const now = performance.now();
+          const elapsed = Math.min(100, now - (previousTick || now));
+          previousTick = now;
+          if (now < calibrationUntil) {
+            noiseFloor = Math.max(noiseFloor, rms);
+            frame = requestAnimationFrame(tick);
+            return;
+          }
+          const multiplier = [0, 2.5, 3.5, 5][Number(sensitivity.value)];
+          const threshold = Math.max(0.018, noiseFloor * multiplier);
+          const voiced = rms > threshold;
+          if (!speaking && !voiced) noiseFloor = noiseFloor * 0.995 + Math.min(rms, noiseFloor * 2) * 0.005;
+          if (voiced) {
+            silenceSince = 0;
+            if (!voiceSince) voiceSince = now;
+            if (speaking) voicedMs += elapsed;
+            if (!speaking && now - voiceSince > 150 && now - lastSentAt > 900 && recorder.state === 'inactive') startTurn();
+          } else {
+            voiceSince = 0;
+            if (speaking) {
+              if (!silenceSince) silenceSince = now;
+              if (now - silenceSince > Number(turnMode.value) && now - turnStarted > 650) endTurn();
+            }
+          }
+          frame = requestAnimationFrame(tick);
+        }
+        tick();
+      } catch (error) { setStatus(`Microphone error: ${error.message}`); }
+    }
+
+    document.getElementById('start').onclick = enableMic;
+    pauseButton.onclick = async () => {
+      if (active) {
+        active = false;
+        cancelAnimationFrame(frame);
+        level.style.width = '0%';
+        discardRecording = true;
+        if (recorder?.state === 'recording') recorder.stop();
+        speaking = false;
+        voiceSince = 0;
+        stream.getTracks().forEach((track) => track.stop());
+        await context.close();
+        pauseButton.textContent = 'Resume microphone';
+        setStatus('Microphone paused');
+      } else {
+        pauseButton.disabled = true;
+        await enableMic();
+      }
+    };
+  </script>
+</body>
+</html>
