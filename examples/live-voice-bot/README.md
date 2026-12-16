@@ -4,7 +4,7 @@ This is a local browser client for the published FonadaLabs n8n nodes. It keeps 
 
 ## Run locally
 
-1. Install `n8n-nodes-fonadalabs@0.2.0` in a self-hosted n8n instance.
+1. Install ``n8n-nodes-fonadalabs@0.2.1`` in a self-hosted n8n instance.
 2. Import [`../voice-bot-webhook.json`](../voice-bot-webhook.json). Set the FonadaLabs and Gemini credentials, replace `YOUR_VOICE_SHARE_ID`, and publish the workflow.
 3. Confirm the production webhook URL. The default below assumes n8n listens on port 5682.
 4. Install Node.js 20+ and `ffmpeg`, then run:

@@ -10,25 +10,29 @@ import {
 
 export class Fonadalabs implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'FonadaLabs ASR',
+		displayName: 'FonadaLabs',
 		name: 'fonadalabs',
 		icon: { light: 'file:fonadalabs.svg', dark: 'file:fonadalabs.dark.svg' },
 		group: ['transform'],
 		version: 1,
-		description: 'Transcribe audio with FonadaLabs ASR',
-		defaults: { name: 'FonadaLabs ASR' },
+		description: 'Transcribe audio and generate speech with FonadaLabs',
+		defaults: { name: 'FonadaLabs' },
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'fonadalabsApi', required: true }],
 		properties: [
-			{ displayName: 'Resource', name: 'resource', type: 'options', noDataExpression: true, options: [{ name: 'Audio', value: 'audio' }], default: 'audio' },
+			{ displayName: 'Resource', name: 'resource', type: 'options', noDataExpression: true, options: [{ name: 'Audio', value: 'audio' }, { name: 'Speech', value: 'speech' }], default: 'audio' },
 			{ displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: { show: { resource: ['audio'] } }, options: [{ name: 'Transcribe', value: 'transcribe', action: 'Transcribe audio', description: 'Transcribe audio and return timed chunks' }], default: 'transcribe' },
-			{ displayName: 'Input Type', name: 'inputType', type: 'options', required: true, options: [{ name: 'Audio URL', value: 'url' }, { name: 'Binary Upload', value: 'binary' }], default: 'binary' },
-			{ displayName: 'Audio URL', name: 'audioUrl', type: 'string', default: '', required: true, displayOptions: { show: { inputType: ['url'] } } },
-			{ displayName: 'Binary Property', name: 'binaryProperty', type: 'string', default: 'data', required: true, displayOptions: { show: { inputType: ['binary'] } } },
-			{ displayName: 'Language', name: 'language', type: 'string', required: true, default: 'en' },
+			{ displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: { show: { resource: ['speech'] } }, options: [{ name: 'Generate', value: 'generate', action: 'Generate speech', description: 'Generate an MP3 from text with Klone V2 Flash' }], default: 'generate' },
+			{ displayName: 'Input Type', name: 'inputType', type: 'options', required: true, displayOptions: { show: { resource: ['audio'] } }, options: [{ name: 'Audio URL', value: 'url' }, { name: 'Binary Upload', value: 'binary' }], default: 'binary' },
+			{ displayName: 'Audio URL', name: 'audioUrl', type: 'string', default: '', required: true, displayOptions: { show: { resource: ['audio'], inputType: ['url'] } } },
+			{ displayName: 'Binary Property', name: 'binaryProperty', type: 'string', default: 'data', required: true, displayOptions: { show: { resource: ['audio'], inputType: ['binary'] } } },
+			{ displayName: 'Language', name: 'language', type: 'string', required: true, default: 'en', displayOptions: { show: { resource: ['audio'] } } },
+			{ displayName: 'Text', displayOptions: { show: { resource: ['speech'] } }, name: 'text', type: 'string', typeOptions: { rows: 4 }, required: true, default: '', description: 'Text to synthesize (1–5000 characters)' },
+			{ displayName: 'Voice Share ID', displayOptions: { show: { resource: ['speech'] } }, name: 'shareId', type: 'string', required: true, default: '', description: 'Share ID of the FonadaLabs voice' },
+			{ displayName: 'Language', displayOptions: { show: { resource: ['speech'] } }, name: 'speechLanguage', type: 'options', required: true, options: [{ name: 'Bengali', value: 'bn' }, { name: 'English', value: 'en' }, { name: 'Gujarati', value: 'gu' }, { name: 'Hindi', value: 'hi' }, { name: 'Kannada', value: 'kn' }, { name: 'Malayalam', value: 'ml' }, { name: 'Marathi', value: 'mr' }, { name: 'Odia', value: 'or' }, { name: 'Punjabi', value: 'pa' }, { name: 'Tamil', value: 'ta' }, { name: 'Telugu', value: 'te' }, { name: 'Urdu', value: 'ur' }], default: 'hi' },
 		],
 	};
 
@@ -37,6 +41,12 @@ export class Fonadalabs implements INodeType {
 		const output: INodeExecutionData[] = [];
 		for (let index = 0; index < items.length; index++) {
 			try {
+				const resource = this.getNodeParameter('resource', index) as string;
+				if (resource === 'speech' && this.getNodeParameter('operation', index) === 'generate') {
+					output.push(await generateSpeech.call(this, index));
+					continue;
+				}
+				if (resource !== 'audio' || this.getNodeParameter('operation', index) !== 'transcribe') throw new NodeOperationError(this.getNode(), 'Unsupported resource or operation', { itemIndex: index });
 				const inputType = this.getNodeParameter('inputType', index) as string;
 				const language = (this.getNodeParameter('language', index) as string).trim();
 				let audio: Buffer;
@@ -75,4 +85,26 @@ export class Fonadalabs implements INodeType {
 		}
 		return [output];
 	}
+}
+
+async function generateSpeech(this: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+	if (this.getNodeParameter('operation', index) !== 'generate') throw new NodeOperationError(this.getNode(), 'Unsupported operation', { itemIndex: index });
+				const text = (this.getNodeParameter('text', index) as string).trim();
+	const shareId = (this.getNodeParameter('shareId', index) as string).trim();
+	const language = this.getNodeParameter('speechLanguage', index) as string;
+	if (!text || text.length > 5000) throw new NodeOperationError(this.getNode(), 'Text must contain 1–5000 characters', { itemIndex: index });
+	if (!shareId) throw new NodeOperationError(this.getNode(), 'Voice Share ID is required', { itemIndex: index });
+	const body = new URLSearchParams({ model: 'klone_v2_flash', share_id: shareId, text, language, output_audio_codec: 'mp3' });
+	const response: unknown = await this.helpers.httpRequestWithAuthentication.call(this, 'fonadalabsApi', {
+		method: 'POST',
+		url: 'https://api.fonada.ai/v1/voice-clone/chunks',
+		headers: { Accept: 'audio/mpeg', 'Content-Type': 'application/x-www-form-urlencoded' },
+		body,
+		encoding: 'arraybuffer',
+		timeout: 240000,
+	});
+	const audio = Buffer.isBuffer(response) ? response : response instanceof ArrayBuffer ? Buffer.from(response) : response instanceof Uint8Array ? Buffer.from(response) : null;
+	if (!audio?.length) throw new NodeOperationError(this.getNode(), 'FonadaLabs returned no MP3 audio', { itemIndex: index });
+	const binary = await this.helpers.prepareBinaryData(audio, 'fonadalabs-speech.mp3', 'audio/mpeg');
+	return { json: { model: 'klone_v2_flash', language, bytes: audio.length }, binary: { data: binary }, pairedItem: { item: index } };
 }

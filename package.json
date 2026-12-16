@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fonadalabs",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Transcribe audio and generate speech with FonadaLabs in n8n",
   "license": "MIT",
   "homepage": "https://github.com/hiyaa-atFonada/n8n-nodes-fonadalabs",
@@ -35,8 +35,7 @@
       "dist/credentials/FonadalabsApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Fonadalabs/Fonadalabs.node.js",
-      "dist/nodes/FonadalabsTts/FonadalabsTts.node.js"
+      "dist/nodes/Fonadalabs/Fonadalabs.node.js"
     ]
   },
   "devDependencies": {

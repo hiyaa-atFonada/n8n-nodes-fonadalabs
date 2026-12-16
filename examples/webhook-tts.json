@@ -20,14 +20,15 @@
     },
     {
       "parameters": {
-        "operation": "generate",
         "text": "={{$json.body.text}}",
         "shareId": "={{$json.body.share_id}}",
-        "language": "={{$json.body.language || \"en\"}}"
+        "resource": "speech",
+        "speechLanguage": "={{$json.body.language || \"en\"}}",
+        "operation": "generate"
       },
       "id": "06a85778-b87d-4607-a392-51a11cfe959f",
       "name": "FonadaLabs TTS",
-      "type": "CUSTOM.fonadalabsTts",
+      "type": "n8n-nodes-fonadalabs.fonadalabs",
       "typeVersion": 1,
       "position": [
         -20,
