@@ -1,0 +1,95 @@
+{
+  "name": "FonadaLabs TTS webhook test",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fonadalabs-tts-test",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ce0bdfb5-3149-45c4-82d5-1ba394bdc74c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -280,
+        0
+      ],
+      "webhookId": "91dbd0ba-b0f2-4147-a09c-28b32e37f041"
+    },
+    {
+      "parameters": {
+        "operation": "generate",
+        "text": "={{$json.body.text}}",
+        "shareId": "={{$json.body.share_id}}",
+        "language": "={{$json.body.language || \"en\"}}"
+      },
+      "id": "06a85778-b87d-4607-a392-51a11cfe959f",
+      "name": "FonadaLabs TTS",
+      "type": "CUSTOM.fonadalabsTts",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "audio/mpeg"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=\"fonadalabs-speech.mp3\""
+              }
+            ]
+          }
+        }
+      },
+      "id": "1d7156b5-946e-494b-89b2-9a03a63c3b19",
+      "name": "Return MP3",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "FonadaLabs TTS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FonadaLabs TTS": {
+      "main": [
+        [
+          {
+            "node": "Return MP3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

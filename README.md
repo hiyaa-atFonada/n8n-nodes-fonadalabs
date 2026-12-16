@@ -1,6 +1,6 @@
 # n8n-nodes-fonadalabs
 
-An n8n community node for FonadaLabs ASR. It transcribes audio and returns transcript text and timed transcript chunks from the FonadaLabs API.
+An n8n community node for FonadaLabs ASR and TTS. It transcribes audio into timed transcript chunks and generates MP3 speech from text.
 
 ## Installation
 
@@ -10,15 +10,30 @@ Install `n8n-nodes-fonadalabs` through **Settings → Community Nodes** in a sel
 
 Create a **FonadaLabs API** credential and enter your FonadaLabs API key. The credential test sends a synthetic WAV with an unsupported language code. FonadaLabs rejects unsupported languages before charging credits; an accepted key receives that validation response, while an invalid key receives an authentication error. Keep the key in n8n credentials, not in workflow parameters.
 
-## Operation
+## Operations
 
-Choose **Audio → Transcribe**. For **Binary Upload**, set **Binary Property** to the property containing the audio file, usually `data`. An upstream Read/Write Files from Disk or HTTP Request node can supply it. For **Audio URL**, supply a publicly accessible HTTP(S) audio URL. Set **Language** to the language ID expected by FonadaLabs; the default is `en`.
+For ASR, choose **Audio → Transcribe**. For **Binary Upload**, set **Binary Property** to the property containing the audio file, usually `data`. An upstream Read/Write Files from Disk or HTTP Request node can supply it. For **Audio URL**, supply a publicly accessible HTTP(S) audio URL. Set **Language** to the language ID expected by FonadaLabs; the default is `en`.
 
 The node posts the file to `https://api.fonada.ai/v3/asr/transcribe` and returns the service response, including `text`, `audio_duration_s`, `num_chunks`, and `transcript_chunks` when supplied. Long files are processed by the FonadaLabs API; the node does not invent segment timestamps. To use a webhook, connect Webhook → FonadaLabs ASR and use the webhook's binary `data` property.
 
+For TTS, add the **FonadaLabs TTS** node and choose **Generate**. Supply the text, a FonadaLabs voice Share ID, and a language. The node sends a form-encoded request to Klone V2 Flash at `https://api.fonada.ai/v1/voice-clone/chunks` and returns the generated MP3 in the `data` binary property. Connect it to a node that saves or sends binary data. Text is limited to 5000 characters per item. The API key is reused from the FonadaLabs credential.
+
+## Webhook TTS test
+
+Import [`examples/webhook-tts.json`](examples/webhook-tts.json) into the local `n8n-node dev` instance and attach a FonadaLabs API credential to the TTS node. The development loader registers this node as `CUSTOM.fonadalabsTts`; in an installed npm package its type uses the package namespace instead. If an earlier copy of this workflow shows “Unrecognized node type,” replace its TTS node with the **FonadaLabs TTS** result from the current node picker or re-import this updated example. On the workflow canvas, click **Execute workflow** (the full workflow, not **Execute step** on the Webhook node), then copy the Webhook node's test URL. Send a POST with JSON `{"text":"Hello from n8n","share_id":"YOUR_VOICE_SHARE_ID","language":"en"}`. The webhook returns an MP3; the Respond to Webhook node reads the TTS node's `data` binary property. For example:
+
+```bash
+curl -X POST "http://localhost:5678/webhook-test/fonadalabs-tts-test" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Hello from n8n","share_id":"YOUR_VOICE_SHARE_ID","language":"en"}' \
+  -o fonadalabs-speech.mp3
+```
+
+Use the test URL shown by your Webhook node if it differs.
+
 ## Compatibility
 
-Built with `@n8n/node-cli` 0.58.6 and tested locally with n8n 2.46.1. An 8.9-second MP3 and a 22-minute MP3 were transcribed in local workflows before packaging changes. Re-test a binary upload after installing a release.
+Built with `@n8n/node-cli` 0.58.6. TTS was tested in the local n8n development UI with a short text input and produced playable MP3 audio. ASR previously transcribed an 8.9-second MP3 and a 22-minute MP3 in local workflows; re-test ASR and TTS after installing the published package.
 
 ## Resources
 
@@ -27,4 +42,5 @@ Built with `@n8n/node-cli` 0.58.6 and tested locally with n8n 2.46.1. An 8.9-sec
 
 ## Version history
 
+- 0.2.0: Add a separate FonadaLabs TTS node with MP3 binary output.
 - 0.1.0: Initial ASR transcription node with binary and URL inputs.

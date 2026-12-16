@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-fonadalabs",
-  "version": "0.1.5",
-  "description": "Transcribe audio and return timed transcript chunks with FonadaLabs ASR in n8n",
+  "version": "0.2.0",
+  "description": "Transcribe audio and generate speech with FonadaLabs in n8n",
   "license": "MIT",
   "homepage": "https://github.com/hiyaa-atFonada/n8n-nodes-fonadalabs",
   "keywords": [
@@ -22,7 +22,8 @@
     "lint": "n8n-node lint",
     "lint:fix": "n8n-node lint --fix",
     "release": "n8n-node release",
-    "prepublishOnly": "n8n-node prerelease"
+    "prepublishOnly": "n8n-node prerelease",
+    "test": "npm run build && node --test tests/*.test.js"
   },
   "files": [
     "dist"
@@ -34,7 +35,8 @@
       "dist/credentials/FonadalabsApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Fonadalabs/Fonadalabs.node.js"
+      "dist/nodes/Fonadalabs/Fonadalabs.node.js",
+      "dist/nodes/FonadalabsTts/FonadalabsTts.node.js"
     ]
   },
   "devDependencies": {
