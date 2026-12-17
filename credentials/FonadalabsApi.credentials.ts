@@ -39,8 +39,8 @@ export class FonadalabsApi implements ICredentialType {
 	name = 'fonadalabsApi';
 	displayName = 'FonadaLabs API';
 	icon = {
-		light: 'file:../nodes/Fonadalabs/fonadalabs.svg',
-		dark: 'file:../nodes/Fonadalabs/fonadalabs.dark.svg',
+		light: 'file:../nodes/Fonadalabs/fonadalabs.png',
+		dark: 'file:../nodes/Fonadalabs/fonadalabs.png',
 	} as const;
 	documentationUrl = 'https://fonadalabs.ai/docs/speech-to-text/';
 	properties: INodeProperties[] = [
