@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fonadalabs",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Transcribe audio and generate speech with FonadaLabs in n8n",
   "license": "MIT",
   "homepage": "https://github.com/hiyaa-atFonada/n8n-nodes-fonadalabs",
