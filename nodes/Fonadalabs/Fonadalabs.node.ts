@@ -12,7 +12,9 @@ export class Fonadalabs implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'FonadaLabs',
 		name: 'fonadalabs',
-		icon: { light: 'file:fonadalabs.svg', dark: 'file:fonadalabs.dark.svg' },
+		// Preserve the supplied brand asset byte-for-byte, including its background.
+		// eslint-disable-next-line n8n-nodes-base/node-class-description-icon-not-svg
+		icon: { light: 'file:fonadalabs.png', dark: 'file:fonadalabs.png' },
 		group: ['transform'],
 		version: 1,
 		description: 'Transcribe audio and generate speech with FonadaLabs',
